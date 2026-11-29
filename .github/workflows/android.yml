@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -41,6 +41,24 @@ jobs:
           test -s "$APK"
           sha256sum "$APK" | tee app/build/outputs/apk/debug/SHA256SUMS.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 8
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Publish Unity Port Kit 0.5.0 release')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.5.0
+          name: Unity Port Kit 0.5.0
+          body: |
+            Unity Port Kit 0.5.0
+
+            - Unity Windows build analyzer and JSON report.
+            - Configurable touch layout editor and floating tap/swipe controls.
+            - Android Accessibility gesture bridge (does not inspect screen content).
+            - Import/export of control profiles.
+
+            Important: this is not a Windows-to-Android Unity game converter. Floating controls operate over apps already running on Android.
+          files: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/SHA256SUMS.txt
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
