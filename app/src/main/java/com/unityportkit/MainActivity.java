@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
         });
         folderStatus = text(root, "Папка ещё не выбрана", 13, 0xFFAAB6C5, false);
         spacer(root, 14);
-        card(root, "2. Анализ", "Проверяем Unity, Mono/IL2CPP, Addressables, AssetBundles, Wwise, FMOD и системы ввода.");
+        card(root, "2. Анализ", "Проверяем Unity 6/старые версии, Mono/IL2CPP, PE/ELF, metadata, нативные библиотеки и контейнеры ресурсов.");
         Button scan = button("Проанализировать игру");
         root.addView(scan, params(-1, 52));
         scan.setOnClickListener(v -> runScan());
@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         root.addView(touch, params(-1, 50));
         touch.setOnClickListener(v -> showTouchpad());
         spacer(root, 20);
-        TextView footer = text(root, "v0.3.0 • Только чтение • Файлы игры не изменяются", 11, 0xFFAAB6C5, false);
+        TextView footer = text(root, "v0.4.0 • Только чтение • Файлы игры не изменяются", 11, 0xFFAAB6C5, false);
         footer.setGravity(Gravity.CENTER);
         setContentView(scroll);
     }
@@ -109,8 +109,8 @@ public class MainActivity extends Activity {
     }
 
     private void showReport(AnalysisReport r) {
-        lastReport = r;
-        statusText.setText("Анализ завершён • " + r.scannedFiles + " файлов • " + r.scannedDirectories + " папок");
+        report = r;
+        folderStatus.setText("Анализ завершён • " + r.scannedFiles + " файлов • " + r.scannedDirectories + " папок");
         StringBuilder out = new StringBuilder();
         line(out, "Игра", r.gameName);
         line(out, "Версия Unity", r.unityVersion);
@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
         line(out, "Архитектура EXE", r.executableArchitecture);
         line(out, "Архитектура GameAssembly", r.gameAssemblyArchitecture);
         line(out, "Архитектура UnityPlayer", r.unityPlayerArchitecture);
-        line(out, "Версия формата IL2CPP metadata", r.il2cppMetadataFormatVersion);
+        line(out, "Формат IL2CPP metadata", r.il2cppMetadataFormatVersion);
         line(out, "Статус обхода", r.scanStatus);
         line(out, "Файлы / каталоги / элементы", r.scannedFiles + " / " + r.scannedDirectories + " / " + r.visitedEntries);
         line(out, "Известный размер", r.knownBytesTotal + " байт");
@@ -129,67 +129,67 @@ public class MainActivity extends Activity {
         line(out, "Папка данных", r.dataFolderPath.isEmpty() ? "не найдена" : r.dataFolderPath);
         line(out, "il2cpp_data", r.il2cppDataPath.isEmpty() ? "не найдена" : r.il2cppDataPath);
         out.append("\nОБНАРУЖЕНО\n");
-        line(out, "UnityPlayer.dll", yesNo(r.hasUnityPlayer));
-        line(out, "GameAssembly.dll", yesNo(r.hasGameAssembly));
-        line(out, "global-metadata.dat", yesNo(r.hasGlobalMetadata));
-        line(out, "Managed assemblies", yesNo(r.hasManagedAssemblies));
-        line(out, "Addressables", yesNo(r.hasAddressables));
-        line(out, "AssetBundles", yesNo(r.hasAssetBundles));
-        line(out, "data.unity3d / compressed player data", yesNo(r.hasCompressedPlayerData));
-        line(out, "Wwise", yesNo(r.hasWwise));
-        line(out, "FMOD", yesNo(r.hasFmod));
-        line(out, "Plugins", yesNo(r.hasPlugins));
-        line(out, "Input System marker", yesNo(r.hasNewInputSystem));
-        line(out, "Legacy Input marker", yesNo(r.hasLegacyInput));
+        line(out, "UnityPlayer.dll", yes(r.hasUnityPlayer));
+        line(out, "GameAssembly.dll", yes(r.hasGameAssembly));
+        line(out, "global-metadata.dat", yes(r.hasGlobalMetadata));
+        line(out, "Managed assemblies", yes(r.hasManagedAssemblies));
+        line(out, "Addressables", yes(r.hasAddressables));
+        line(out, "AssetBundles", yes(r.hasAssetBundles));
+        line(out, "data.unity3d", yes(r.hasCompressedPlayerData));
+        line(out, "Wwise", yes(r.hasWwise));
+        line(out, "FMOD", yes(r.hasFmod));
+        line(out, "Plugins", yes(r.hasPlugins));
+        line(out, "Input System marker", yes(r.hasNewInputSystem));
+        line(out, "Legacy Input marker", yes(r.hasLegacyInput));
         line(out, "PE files", String.valueOf(r.peFilesTotal));
         line(out, "Native binary files", String.valueOf(r.nativeBinaryFilesTotal));
         line(out, "Unreadable files", String.valueOf(r.unreadableFiles));
         line(out, "Directory errors", String.valueOf(r.failedDirectories));
         if (!r.unityVersionCandidates.isEmpty()) {
-            out.append("\nUNITY VERSION CANDIDATES\n");
+            out.append("\nКАНДИДАТЫ ВЕРСИИ UNITY\n");
             for (String item : r.unityVersionCandidates) out.append("• ").append(item).append('\n');
         }
         if (!r.peArchitectureCounts.isEmpty()) {
-            out.append("\nPE ARCHITECTURES\n");
+            out.append("\nАРХИТЕКТУРЫ PE\n");
             for (String item : r.peArchitectureCounts) out.append("• ").append(item).append('\n');
         }
         if (!r.nativePluginDirectories.isEmpty()) {
-            out.append("\nPLUGIN DIRECTORIES\n");
+            out.append("\nПАПКИ PLUGINS\n");
             for (String item : r.nativePluginDirectories) out.append("• ").append(item).append('\n');
         }
         if (!r.dataContainers.isEmpty()) {
-            out.append("\nDATA CONTAINERS\n");
+            out.append("\nКОНТЕЙНЕРЫ ДАННЫХ\n");
             for (String item : r.dataContainers) out.append("• ").append(item).append('\n');
         }
         if (!r.nativeBinaries.isEmpty()) {
-            out.append("\nNATIVE BINARIES (first 25)\n");
+            out.append("\nНАТИВНЫЕ БИНАРНЫЕ ФАЙЛЫ (первые 25)\n");
             int count = Math.min(25, r.nativeBinaries.size());
             for (int i = 0; i < count; i++) {
                 AnalysisReport.NativeBinary binary = r.nativeBinaries.get(i);
                 out.append("• ").append(binary.path).append(" — ").append(binary.architecture)
                         .append(" — ").append(binary.kind).append('\n');
             }
-            if (r.nativeListTruncated) out.append("… list capped; total: ").append(r.nativeBinaryFilesTotal).append('\n');
+            if (r.nativeListTruncated) out.append("… список ограничен; всего: ").append(r.nativeBinaryFilesTotal).append('\n');
         }
         if (!r.fileExtensionCounts.isEmpty()) {
-            out.append("\nFILE EXTENSIONS\n");
+            out.append("\nТИПЫ ФАЙЛОВ\n");
             int count = Math.min(15, r.fileExtensionCounts.size());
             for (int i = 0; i < count; i++) out.append("• ").append(r.fileExtensionCounts.get(i)).append('\n');
         }
         if (!r.topLevelEntries.isEmpty()) {
-            out.append("\nSELECTED FOLDER CONTENTS\n");
+            out.append("\nСОДЕРЖИМОЕ ВЫБРАННОЙ ПАПКИ\n");
             for (String item : r.topLevelEntries) out.append("• ").append(item).append('\n');
         }
         if (!r.compatibilityNotes.isEmpty()) {
-            out.append("\nCOMPATIBILITY NOTES\n");
+            out.append("\nЗАМЕТКИ ПО СОВМЕСТИМОСТИ\n");
             for (String item : r.compatibilityNotes) out.append("• ").append(item).append('\n');
         }
-        out.append("\nWARNINGS\n");
+        out.append("\nПРЕДУПРЕЖДЕНИЯ\n");
         if (r.warnings.isEmpty()) out.append("• Нет известных ошибок анализа\n");
         else for (String item : r.warnings) out.append("• ").append(item).append('\n');
-        out.append("\nEVIDENCE\n");
+        out.append("\nПРИЗНАКИ\n");
         for (String item : r.evidence) out.append("• ").append(item).append('\n');
-        reportText.setText(out.toString());
+        result.setText(out.toString());
         exportButton.setEnabled(true);
         exportButton.setAlpha(1f);
     }
