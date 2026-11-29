@@ -1,4 +1,4 @@
-name: Android APK + analyzer tests
+name: Unity Port Kit 0.5.0 APK and tests
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - name: Build debug APK
+      - name: Run tests and build APK
         run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
       - name: Verify APK
         run: |
@@ -41,10 +41,10 @@ jobs:
           test -s "$APK"
           sha256sum "$APK" | tee app/build/outputs/apk/debug/SHA256SUMS.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 8
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Unity-Port-Kit-0.4.0-debug-apk
+          name: Unity-Port-Kit-0.5.0-android-apk
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/SHA256SUMS.txt
