@@ -13,7 +13,6 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.util.DisplayMetrics;
 import java.util.ArrayList;
@@ -23,8 +22,7 @@ public final class OverlayControlService extends Service {
     public static final String PREFS = "unity_port_kit";
     public static final String PROFILE_KEY = "control_profile_json";
     private WindowManager windowManager;
-    private FrameLayout overlayRoot;
-    private WindowManager.LayoutParams windowParams;
+    private boolean shown;
     private final Handler handler = new Handler();
     private final List<ControlWidget> widgets = new ArrayList<>();
     private int screenWidth;
@@ -45,37 +43,33 @@ public final class OverlayControlService extends Service {
     }
 
     private void showOverlay() {
-        if (overlayRoot != null && overlayRoot.getParent() != null) return;
+        if (shown) return;
         ControlProfile profile = loadProfile();
-        overlayRoot = new FrameLayout(this);
-        overlayRoot.setClipChildren(false);
-        overlayRoot.setClipToPadding(false);
-        windowParams = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT);
-        windowParams.gravity = Gravity.TOP | Gravity.START;
-
         widgets.clear();
-        for (ControlItem item : profile.controls) {
-            ControlWidget widget = new ControlWidget(item);
-            int size = dp(item.sizeDp);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size);
-            lp.leftMargin = Math.max(0, Math.min(screenWidth - size, Math.round(item.x * screenWidth - size / 2f)));
-            lp.topMargin = Math.max(0, Math.min(screenHeight - size, Math.round(item.y * screenHeight - size / 2f)));
-            overlayRoot.addView(widget, lp);
-            widgets.add(widget);
-        }
         try {
-            windowManager.addView(overlayRoot, windowParams);
+            for (ControlItem item : profile.controls) {
+                ControlWidget widget = new ControlWidget(item);
+                int size = dp(item.sizeDp);
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                        size, size,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        PixelFormat.TRANSLUCENT);
+                lp.gravity = Gravity.TOP | Gravity.START;
+                lp.x = Math.max(0, Math.min(screenWidth - size, Math.round(item.x * screenWidth - size / 2f)));
+                lp.y = Math.max(0, Math.min(screenHeight - size, Math.round(item.y * screenHeight - size / 2f)));
+                windowManager.addView(widget, lp);
+                widgets.add(widget);
+            }
+            shown = true;
         } catch (SecurityException e) {
+            hideOverlay();
             Toast.makeText(this, "Нет разрешения на показ поверх окон", Toast.LENGTH_LONG).show();
             stopSelf();
         } catch (Exception e) {
+            hideOverlay();
             stopSelf();
         }
     }
@@ -107,8 +101,11 @@ public final class OverlayControlService extends Service {
     }
 
     private void hideOverlay() {
-        if (overlayRoot != null && overlayRoot.getParent() != null) {
-            try { windowManager.removeView(overlayRoot); } catch (Exception ignored) { }
+        shown = false;
+        for (ControlWidget widget : new ArrayList<>(widgets)) {
+            try {
+                if (widget.getParent() != null) windowManager.removeView(widget);
+            } catch (Exception ignored) { }
         }
     }
 
@@ -116,7 +113,6 @@ public final class OverlayControlService extends Service {
 
     @Override public void onDestroy() {
         hideOverlay();
-        overlayRoot = null;
         widgets.clear();
         super.onDestroy();
     }
