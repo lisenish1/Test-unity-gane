@@ -10,7 +10,7 @@ import android.view.accessibility.AccessibilityEvent;
 public final class GestureBridgeService extends AccessibilityService {
     private static volatile GestureBridgeService instance;
 
-    @Override protected void onServiceConnected() {
+    @Override public void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
     }
