@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Unity Port Kit</string>
+    <string name="accessibility_service_desc">Передаёт касания и жесты от настраиваемой игровой панели в приложение под ней. Не читает содержимое экрана.</string>
+</resources>
