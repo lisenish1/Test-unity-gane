@@ -1,4 +1,4 @@
-name: Unity Port Kit 0.5.0 APK and tests
+name: Unity Port Kit 0.6.0 APK and tests
 
 on:
   push:
@@ -42,27 +42,28 @@ jobs:
           sha256sum "$APK" | tee app/build/outputs/apk/debug/SHA256SUMS.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 8
       - name: Publish GitHub Release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Publish Unity Port Kit 0.5.0 release')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Publish Unity Port Kit 0.6.0 release')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.5.0
-          name: Unity Port Kit 0.5.0
+          tag_name: v0.6.0
+          name: Unity Port Kit 0.6.0
           body: |
-            Unity Port Kit 0.5.0
+            Unity Port Kit 0.6.0
 
             - Unity Windows build analyzer and JSON report.
             - Configurable touch layout editor and floating tap/swipe controls.
-            - Android Accessibility gesture bridge (does not inspect screen content).
-            - Import/export of control profiles.
+            - Offline VK Love mini-game grid scanner and round-history statistics.
+            - JSON export of recorded Love game history.
 
-            Important: this is not a Windows-to-Android Unity game converter. Floating controls operate over apps already running on Android.
+            The Love analyzer reports historical frequencies; it does not guarantee future results.
+            The Unity analyzer is not a Windows-to-Android game converter.
           files: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/SHA256SUMS.txt
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Unity-Port-Kit-0.5.0-android-apk
+          name: Unity-Port-Kit-0.6.0-android-apk
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/SHA256SUMS.txt

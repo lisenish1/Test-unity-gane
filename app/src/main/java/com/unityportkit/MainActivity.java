@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
 
         TextView title = text(shell, "UNITY PORT KIT", 24, TEXT, true);
         title.setPadding(dp(2), dp(10), dp(2), 0);
-        text(shell, "Инструменты анализа и сенсорного управления", 12, MUTED, false)
+        text(shell, "Анализ Unity, сенсорное управление и статистика мини-игры", 12, MUTED, false)
                 .setPadding(dp(2), 0, dp(2), dp(8));
 
         LinearLayout nav = new LinearLayout(this);
@@ -92,12 +92,17 @@ public class MainActivity extends Activity {
         nav.setPadding(0, dp(6), 0, dp(10));
         Button analyzeTab = button("АНАЛИЗ UNITY");
         Button controlsTab = button("CONTROL STUDIO");
-        LinearLayout.LayoutParams tabParams = new LinearLayout.LayoutParams(0, dp(44), 1);
-        tabParams.rightMargin = dp(6);
-        nav.addView(analyzeTab, tabParams);
+        Button loveTab = button("ЛЮБОВЬ");
+        LinearLayout.LayoutParams tab1 = new LinearLayout.LayoutParams(0, dp(44), 1);
+        tab1.rightMargin = dp(4);
+        nav.addView(analyzeTab, tab1);
         LinearLayout.LayoutParams tab2 = new LinearLayout.LayoutParams(0, dp(44), 1);
-        tab2.leftMargin = dp(6);
+        tab2.leftMargin = dp(4);
+        tab2.rightMargin = dp(4);
         nav.addView(controlsTab, tab2);
+        LinearLayout.LayoutParams tab3 = new LinearLayout.LayoutParams(0, dp(44), 1);
+        tab3.leftMargin = dp(4);
+        nav.addView(loveTab, tab3);
         shell.addView(nav);
 
         pageContainer = new LinearLayout(this);
@@ -106,6 +111,7 @@ public class MainActivity extends Activity {
 
         analyzeTab.setOnClickListener(v -> showAnalyzerPage());
         controlsTab.setOnClickListener(v -> showControlsPage());
+        loveTab.setOnClickListener(v -> startActivity(new Intent(this, LoveAnalyzerActivity.class)));
         setContentView(shell);
         showAnalyzerPage();
     }

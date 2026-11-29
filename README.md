@@ -1,8 +1,8 @@
 # Unity Port Kit for Android
 
-**Current version: 0.5.0**
+**Current version: 0.6.0**
 
-Unity Port Kit combines a read-only Windows Unity Player analyzer with a configurable Android touch-control studio.
+Unity Port Kit combines a read-only Windows Unity Player analyzer, a configurable Android touch-control studio, and an offline statistics tool for the VK mini-game "Любовь".
 
 ## Main features
 
@@ -24,6 +24,18 @@ Unity Port Kit combines a read-only Windows Unity Player analyzer with a configu
 - Start a floating control panel over another Android app.
 - Button controls dispatch a tap; swipe / joystick-style controls dispatch a short touch-drag gesture.
 - Android Accessibility is used only for gesture dispatch. The configured service does not retrieve window content and does not inspect text or screenshots.
+
+### VK mini-game "Любовь" analyzer
+- Adds a separate native Android tab without changing the Unity analyzer or Control Studio.
+- Imports a full-screen portrait screenshot and reads the 9 x 4 grid of numbers 1–36.
+- Classifies blue cells, green-filled cells, green outlines, white cells, and cells obscured by other graphics.
+- Stores imported board snapshots locally and summarizes which numbers were most often marked with each color.
+- Lets the user manually record the number that actually appeared in a completed round.
+- Shows overall frequency plus frequency in the latest 10 and 50 recorded results.
+- Supports undo, clearing the results history, and JSON export.
+- Works offline. Imported images are processed on-device and are not uploaded.
+
+The statistics describe recorded history, not guaranteed future outcomes. If one of 36 numbers is selected uniformly and independently, each number has a theoretical probability of 2.78% in any one round. Previous results do not change that probability.
 
 ## Android setup for floating controls
 
@@ -60,12 +72,9 @@ GitHub Actions runs JVM unit tests, builds the debug APK and uploads it as an ar
 
 - Game folders are opened read-only through Android's Storage Access Framework.
 - The scanner does not patch, unpack or execute game files.
-- Control profiles are stored locally in app preferences unless explicitly exported.
+- Control profiles and Love mini-game history are stored locally unless explicitly exported.
 - Do not upload copyrighted game files or reports containing private local paths to a public repository.
-
 
 ## Download
 
-Stable project release: https://github.com/lisenish1/Test-unity-gane/releases/tag/v0.5.0
-
-The release contains the Android APK and its SHA-256 checksum. GitHub Actions also retains a short-lived build artifact for each successful build.
+Stable project release: https://github.com/lisenish1/Test-unity-gane/releases/tag/v0.6.0
