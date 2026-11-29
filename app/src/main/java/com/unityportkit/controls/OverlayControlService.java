@@ -2,6 +2,7 @@ package com.unityportkit.controls;
 
 import android.app.Service;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -31,6 +32,19 @@ public final class OverlayControlService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         windowManager = getSystemService(WindowManager.class);
+        refreshScreenMetrics();
+    }
+
+    @Override public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        refreshScreenMetrics();
+        if (shown) {
+            hideOverlay();
+            showOverlay();
+        }
+    }
+
+    private void refreshScreenMetrics() {
         DisplayMetrics metrics = new DisplayMetrics();
         windowManager.getDefaultDisplay().getRealMetrics(metrics);
         screenWidth = metrics.widthPixels;
@@ -170,7 +184,6 @@ public final class OverlayControlService extends Service {
                     invalidate();
                     return true;
                 case MotionEvent.ACTION_UP:
-                    float[] location = new float[2];
                     int[] xy = new int[2];
                     getLocationOnScreen(xy);
                     float centerX = xy[0] + getWidth() / 2f;
