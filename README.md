@@ -1,44 +1,64 @@
 # Unity Port Kit for Android
 
-**Current version: 0.4.0** — improved Windows Unity Player analyzer.
+**Current version: 0.5.0**
 
-The Android app reads a selected Windows Player folder through Android's Storage Access Framework. It does not modify or execute game files.
+Unity Port Kit combines a read-only Windows Unity Player analyzer with a configurable Android touch-control studio.
 
-## Improvements in 0.4.0
-- Unity version matching supports Unity 6 versions such as `6000.3.13f1`, older `20xx.x.x` releases and Unity 5 versions.
-- Version candidates include the metadata source path; `globalgamemanagers` is preferred, with `UnityPlayer.dll`, `data.unity3d` and `boot.config` as additional sources.
-- Detects PE architecture of Windows EXE/DLL files (x86, x86-64, ARM32, ARM64, ARM64EC).
-- Detects ELF architecture for `.so` files and Mach-O architecture for `.dylib`.
-- Reports architecture of the main EXE, `UnityPlayer.dll` and `GameAssembly.dll` separately.
-- Validates IL2CPP metadata magic and reports its metadata format version separately from Unity Editor version.
-- Records relative paths for key files, `*_Data`, `il2cpp_data`, plugin directories and data containers.
-- Detects UnityFS-style containers and reports `data.unity3d` separately from standalone AssetBundles.
-- Reports file/directory/entry counts, known bytes, scan duration, read errors and traversal limits.
-- Exports richer JSON with a capped native-binary inventory and file-extension summary.
-- Adds JVM unit tests for version parsing, PE/ELF/Mach-O architecture, IL2CPP metadata and UnityFS signature.
+## Main features
 
-## How to test
-1. Select the root folder of a Windows Unity Player, not only its `*_Data` folder.
-2. A typical Windows Player contains the game's `.exe`, `UnityPlayer.dll` and `<Game>_Data`. An IL2CPP build commonly also contains `GameAssembly.dll` and `il2cpp_data/Metadata/global-metadata.dat`; exact output varies by Unity version and build settings.
-3. Run Analyze and export JSON.
-4. Check `scanStatus`, file/directory counts, root entries, detected paths and warnings before interpreting negative detections.
+### Windows Unity Player analyzer
+- Unity Editor version matching for Unity 6 (6000.x.x), Unity 2020+ (20xx.x.x) and Unity 5.
+- Heuristic Mono / IL2CPP identification and IL2CPP metadata marker checks.
+- PE architecture detection for Windows EXE/DLL files (x86, x86-64, ARM32, ARM64, ARM64EC).
+- ELF architecture detection for .so files and Mach-O architecture detection for .dylib.
+- Reports architecture of the main EXE, UnityPlayer.dll and GameAssembly.dll separately.
+- Scans relative paths for *_Data, il2cpp_data, plugin directories and data containers.
+- Reports file and directory counts, known file sizes, scan duration, unreadable files, and traversal limits.
+- Exports a detailed JSON report. The scanner does not modify, unpack, or execute selected game files.
 
-A low file count is only a prompt to verify the selected folder; it is not proof that scanning failed. Some builds put much of their content in a small number of large data containers.
+### Control Studio
+- Visual 16:9 layout editor with movable on-screen controls.
+- Add buttons, swipe pads and joystick-style drag pads.
+- Edit labels and sizes; position and size values are stored relative to the screen.
+- Save a local profile, export it to JSON, and import it later.
+- Start a floating control panel over another Android app.
+- Button controls dispatch a tap; swipe / joystick-style controls dispatch a short touch-drag gesture.
+- Android Accessibility is used only for gesture dispatch. The configured service does not retrieve window content and does not inspect text or screenshots.
 
-## Current limits
-This is still an **analyzer, not a Windows-to-Android converter**. It does not rebuild a Unity Player, recompile Windows IL2CPP binaries for ARM64, translate Direct3D shaders to Vulkan SPIR-V, replace platform-specific plugins, package a playable Android game, or inject mouse events into other apps. Findings are heuristic evidence, not a compatibility guarantee.
+## Android setup for floating controls
 
-The IL2CPP metadata format version is not the same as the Unity Editor version. Unity Editor version is only reported when a recognizable version string is found in one of the inspected files.
+1. Open Control Studio and arrange the controls in the preview.
+2. Save the layout.
+3. Grant Display over other apps permission.
+4. Open Android Accessibility settings and enable Unity Port Kit.
+5. Return to the app and start the floating panel.
+6. Switch to the Android game or app you want to control. Use Stop in Unity Port Kit to close the panel.
+
+Android requires the overlay and accessibility permissions to be enabled explicitly by the user. The Accessibility service is declared with canRetrieveWindowContent=false; it sends gestures and does not read on-screen content.
+
+The floating controls are touch-based: they send taps and short swipes. They are not hardware mouse or keyboard events, and a swipe pad does not guarantee continuous analog movement in every game. Some games may reject injected accessibility gestures or use custom input handling.
+
+## Important compatibility limits
+
+This project is not a universal Windows-to-Android converter. A Windows Unity Player contains platform-specific executables and libraries. A playable Android port generally requires an Android Unity Player, ARM64 versions of native plugins, graphics/API adaptation, replacement of Windows-specific APIs, and game-specific testing. IL2CPP Windows binaries cannot simply be copied into an Android APK.
+
+The analyzer identifies evidence; it cannot guarantee that a game can be ported. The Control Studio adds touch gestures to an Android app that already runs on the device; it does not transform a Windows game into an Android build.
+
+Unity Editor version detection is best-effort. IL2CPP metadata format version is a separate value and must not be interpreted as the Unity Editor version.
 
 ## Build
-Requirements: JDK 17, Android SDK Platform 35, Build Tools 35.0.0, Gradle 8.10.2.
-```bash
-gradle --no-daemon testDebugUnitTest assembleDebug
-```
-APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions runs JVM tests, builds a debug APK and uploads it as an artifact on each push to `main`.
+Requirements: JDK 17, Android SDK Platform 35, Build Tools 35.0.0, Gradle 8.10.2.
+
+Run: gradle --no-daemon testDebugUnitTest assembleDebug
+
+APK: app/build/outputs/apk/debug/app-debug.apk.
+
+GitHub Actions runs JVM unit tests, builds the debug APK and uploads it as an artifact on pushes to main.
 
 ## File handling
-- The scanner is read-only: no patching, unpacking or execution of selected game files.
-- Do not upload copyrighted game files to a public repository. Share only generated reports after checking them for private local paths.
+
+- Game folders are opened read-only through Android's Storage Access Framework.
+- The scanner does not patch, unpack or execute game files.
+- Control profiles are stored locally in app preferences unless explicitly exported.
+- Do not upload copyrighted game files or reports containing private local paths to a public repository.
