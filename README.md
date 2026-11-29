@@ -62,3 +62,10 @@ GitHub Actions runs JVM unit tests, builds the debug APK and uploads it as an ar
 - The scanner does not patch, unpack or execute game files.
 - Control profiles are stored locally in app preferences unless explicitly exported.
 - Do not upload copyrighted game files or reports containing private local paths to a public repository.
+
+
+## Download
+
+Stable project release: https://github.com/lisenish1/Test-unity-gane/releases/tag/v0.5.0
+
+The release contains the Android APK and its SHA-256 checksum. GitHub Actions also retains a short-lived build artifact for each successful build.
