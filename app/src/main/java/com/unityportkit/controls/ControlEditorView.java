@@ -99,6 +99,7 @@ public final class ControlEditorView extends View {
                 selected = findNearest(x, y);
                 dragging = selected != null;
                 invalidate();
+                if (listener != null) listener.changed();
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (dragging && selected != null && screen.width() > 0 && screen.height() > 0) {
