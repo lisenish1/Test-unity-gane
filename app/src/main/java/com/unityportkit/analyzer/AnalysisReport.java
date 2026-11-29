@@ -37,7 +37,7 @@ public final class AnalysisReport {
     public JSONObject toJson(){
         JSONObject j=new JSONObject();
         try{
-            j.put("tool","Unity Port Kit");j.put("version","0.4.0");j.put("toolVersion","0.4.0");
+            j.put("tool","Unity Port Kit");j.put("version","0.5.0");j.put("toolVersion","0.5.0");
             j.put("gameName",gameName);j.put("unityVersion",unityVersion);j.put("unityVersionSource",unityVersionSource);
             j.put("unityVersionCandidates",new JSONArray(unityVersionCandidates));
             j.put("scriptingBackend",scriptingBackend);j.put("platformEvidence",platformEvidence);j.put("graphicsHints",graphicsHints);
