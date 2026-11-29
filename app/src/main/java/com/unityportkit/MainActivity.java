@@ -109,33 +109,87 @@ public class MainActivity extends Activity {
     }
 
     private void showReport(AnalysisReport r) {
-        report = r;
-        folderStatus.setText("Готово • файлов: " + r.scannedFiles);
-        StringBuilder b = new StringBuilder();
-        line(b, "Игра", r.gameName);
-        line(b, "Unity", r.unityVersion);
-        line(b, "Backend", r.scriptingBackend);
-        line(b, "Платформа", r.platformEvidence);
-        line(b, "Графика", r.graphicsHints);
-        b.append("\nНАЙДЕНО\n");
-        line(b, "UnityPlayer.dll", yes(r.hasUnityPlayer));
-        line(b, "GameAssembly.dll", yes(r.hasGameAssembly));
-        line(b, "Managed DLL", yes(r.hasManagedAssemblies));
-        line(b, "global-metadata.dat", yes(r.hasGlobalMetadata));
-        line(b, "Addressables", yes(r.hasAddressables));
-        line(b, "AssetBundles", yes(r.hasAssetBundles));
-        line(b, "Wwise", yes(r.hasWwise));
-        line(b, "FMOD", yes(r.hasFmod));
-        line(b, "Плагины", yes(r.hasPlugins));
-        line(b, "New Input System", yes(r.hasNewInputSystem));
-        line(b, "Legacy Input", yes(r.hasLegacyInput));
-        b.append("\nПРИЗНАКИ\n");
-        for (String s : r.evidence) b.append("• ").append(s).append('\n');
-        if (!r.warnings.isEmpty()) {
-            b.append("\nПРЕДУПРЕЖДЕНИЯ\n");
-            for (String s : r.warnings) b.append("• ").append(s).append('\n');
+        lastReport = r;
+        statusText.setText("Анализ завершён • " + r.scannedFiles + " файлов • " + r.scannedDirectories + " папок");
+        StringBuilder out = new StringBuilder();
+        line(out, "Игра", r.gameName);
+        line(out, "Версия Unity", r.unityVersion);
+        line(out, "Источник версии", r.unityVersionSource.isEmpty() ? "не найден" : r.unityVersionSource);
+        line(out, "Backend", r.scriptingBackend);
+        line(out, "Платформа", r.platformEvidence);
+        line(out, "Архитектура EXE", r.executableArchitecture);
+        line(out, "Архитектура GameAssembly", r.gameAssemblyArchitecture);
+        line(out, "Архитектура UnityPlayer", r.unityPlayerArchitecture);
+        line(out, "Версия формата IL2CPP metadata", r.il2cppMetadataFormatVersion);
+        line(out, "Статус обхода", r.scanStatus);
+        line(out, "Файлы / каталоги / элементы", r.scannedFiles + " / " + r.scannedDirectories + " / " + r.visitedEntries);
+        line(out, "Известный размер", r.knownBytesTotal + " байт");
+        line(out, "Время анализа", r.scanDurationMs + " мс");
+        line(out, "Графика", r.graphicsHints);
+        line(out, "Папка данных", r.dataFolderPath.isEmpty() ? "не найдена" : r.dataFolderPath);
+        line(out, "il2cpp_data", r.il2cppDataPath.isEmpty() ? "не найдена" : r.il2cppDataPath);
+        out.append("\nОБНАРУЖЕНО\n");
+        line(out, "UnityPlayer.dll", yesNo(r.hasUnityPlayer));
+        line(out, "GameAssembly.dll", yesNo(r.hasGameAssembly));
+        line(out, "global-metadata.dat", yesNo(r.hasGlobalMetadata));
+        line(out, "Managed assemblies", yesNo(r.hasManagedAssemblies));
+        line(out, "Addressables", yesNo(r.hasAddressables));
+        line(out, "AssetBundles", yesNo(r.hasAssetBundles));
+        line(out, "data.unity3d / compressed player data", yesNo(r.hasCompressedPlayerData));
+        line(out, "Wwise", yesNo(r.hasWwise));
+        line(out, "FMOD", yesNo(r.hasFmod));
+        line(out, "Plugins", yesNo(r.hasPlugins));
+        line(out, "Input System marker", yesNo(r.hasNewInputSystem));
+        line(out, "Legacy Input marker", yesNo(r.hasLegacyInput));
+        line(out, "PE files", String.valueOf(r.peFilesTotal));
+        line(out, "Native binary files", String.valueOf(r.nativeBinaryFilesTotal));
+        line(out, "Unreadable files", String.valueOf(r.unreadableFiles));
+        line(out, "Directory errors", String.valueOf(r.failedDirectories));
+        if (!r.unityVersionCandidates.isEmpty()) {
+            out.append("\nUNITY VERSION CANDIDATES\n");
+            for (String item : r.unityVersionCandidates) out.append("• ").append(item).append('\n');
         }
-        result.setText(b.toString());
+        if (!r.peArchitectureCounts.isEmpty()) {
+            out.append("\nPE ARCHITECTURES\n");
+            for (String item : r.peArchitectureCounts) out.append("• ").append(item).append('\n');
+        }
+        if (!r.nativePluginDirectories.isEmpty()) {
+            out.append("\nPLUGIN DIRECTORIES\n");
+            for (String item : r.nativePluginDirectories) out.append("• ").append(item).append('\n');
+        }
+        if (!r.dataContainers.isEmpty()) {
+            out.append("\nDATA CONTAINERS\n");
+            for (String item : r.dataContainers) out.append("• ").append(item).append('\n');
+        }
+        if (!r.nativeBinaries.isEmpty()) {
+            out.append("\nNATIVE BINARIES (first 25)\n");
+            int count = Math.min(25, r.nativeBinaries.size());
+            for (int i = 0; i < count; i++) {
+                AnalysisReport.NativeBinary binary = r.nativeBinaries.get(i);
+                out.append("• ").append(binary.path).append(" — ").append(binary.architecture)
+                        .append(" — ").append(binary.kind).append('\n');
+            }
+            if (r.nativeListTruncated) out.append("… list capped; total: ").append(r.nativeBinaryFilesTotal).append('\n');
+        }
+        if (!r.fileExtensionCounts.isEmpty()) {
+            out.append("\nFILE EXTENSIONS\n");
+            int count = Math.min(15, r.fileExtensionCounts.size());
+            for (int i = 0; i < count; i++) out.append("• ").append(r.fileExtensionCounts.get(i)).append('\n');
+        }
+        if (!r.topLevelEntries.isEmpty()) {
+            out.append("\nSELECTED FOLDER CONTENTS\n");
+            for (String item : r.topLevelEntries) out.append("• ").append(item).append('\n');
+        }
+        if (!r.compatibilityNotes.isEmpty()) {
+            out.append("\nCOMPATIBILITY NOTES\n");
+            for (String item : r.compatibilityNotes) out.append("• ").append(item).append('\n');
+        }
+        out.append("\nWARNINGS\n");
+        if (r.warnings.isEmpty()) out.append("• Нет известных ошибок анализа\n");
+        else for (String item : r.warnings) out.append("• ").append(item).append('\n');
+        out.append("\nEVIDENCE\n");
+        for (String item : r.evidence) out.append("• ").append(item).append('\n');
+        reportText.setText(out.toString());
         exportButton.setEnabled(true);
         exportButton.setAlpha(1f);
     }
