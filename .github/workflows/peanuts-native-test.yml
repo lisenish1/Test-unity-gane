@@ -67,7 +67,7 @@ jobs:
 
       - name: Build the on-device packer and shader tools
         working-directory: peanuts-native
-        run: zsh android/ondevice/build.sh "$RUNNER_TEMP/peanuts-native-packer" all
+        run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-native-packer" all
 
       - name: Build separate Peanuts Native test APK
         working-directory: peanuts-native/android/app
