@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Create a device-local, provisional Peanuts Native profile for one extracted Switch dump.
+"""Create a device-local provisional Peanuts Native profile from an extracted Switch dump.
 
-This deliberately mirrors the profile_guess/write_profile path used by build_ipa_from_nsp.py,
-but does not run the Mac-only survey, heap check, host bring-up or shader capture stages.
-The result is a best-effort NVN profile, not a compatibility guarantee.
+This mirrors the upstream profile_guess/write_profile path, but omits the
+Mac-only survey, heap check, bring-up and runtime shader-capture stages.
+It currently activates only NVN games; the generated profile is untested.
 """
 from __future__ import annotations
 
 import os
 import re
+import shutil
 import sys
 import traceback
 from pathlib import Path
@@ -18,13 +19,15 @@ DUMP = Path(sys.argv[1]).resolve()
 PROFILE_ROOT = Path(sys.argv[2]).resolve()
 TITLE_ID_ARG = sys.argv[3].upper()
 NAME_ARG = sys.argv[4] if len(sys.argv) > 4 else DUMP.name
+STAGE_ROOT = PROFILE_ROOT / (".staging-" + TITLE_ID_ARG)
+STAGE_DIR = STAGE_ROOT / TITLE_ID_ARG
 
 if not re.fullmatch(r"[0-9A-F]{16}", TITLE_ID_ARG):
     raise SystemExit("[RED] invalid title ID (expected 16 uppercase hexadecimal digits)")
 
-# game.py must find this new profile before the built-in profiles. This is the
-# same DM_GAMES_DIR mechanism used by the computer-side provisional builder.
-os.environ["DM_GAMES_DIR"] = str(PROFILE_ROOT)
+# game.py searches DM_GAMES_DIR before dm/games when DM_GAMES_FIRST is set.
+# The staging folder is only published after the runtime profile is complete.
+os.environ["DM_GAMES_DIR"] = str(STAGE_ROOT)
 os.environ["DM_GAMES_FIRST"] = "1"
 sys.path[:0] = [str(REPO / "dm/games"), str(REPO / "dm/tools"), str(REPO / "dm/peanuts/profile")]
 
@@ -44,11 +47,11 @@ GUESSED = ("mem_reserve", "mem_alias", "mem_stack", "app_pool")
 
 
 def safe_text(value: str) -> str:
-    return re.sub(r"[\\t\\r\\n]+", " ", str(value)).strip() or "Unknown game"
+    return re.sub(r"[\t\r\n]+", " ", str(value)).strip() or "Unknown game"
 
 
 def select_files():
-    """Find one complete extracted game version supported by DumpLayout's folder layout."""
+    """Find a complete extracted version in the usual base/updates or flat layout."""
     candidates = []
     base = DUMP / "base"
     if (base / "exefs/main.npdm").is_file() and (base / "romfs").is_dir():
@@ -59,16 +62,18 @@ def select_files():
     if updates.is_dir():
         for child in updates.iterdir():
             if child.is_dir() and child.name.isdigit() and (child / "exefs/main.npdm").is_file():
-                romfs = child / "romfs"
-                if romfs.is_dir():
+                if (child / "romfs").is_dir():
                     candidates.append((int(child.name), child))
     if not candidates:
-        raise RuntimeError("No complete extracted version found. Select a folder with base/exefs/main.npdm and base/romfs (or exefs/ and romfs/).")
+        raise RuntimeError(
+            "No complete extracted version found. Select a folder with "
+            "base/exefs/main.npdm and base/romfs (or exefs/ and romfs/)."
+        )
     version, root = max(candidates, key=lambda x: x[0])
     exefs, romfs = root / "exefs", root / "romfs"
     if not (exefs / "main").is_file():
         raise RuntimeError(f"{exefs} has no main NSO module.")
-    if not (romfs.is_dir() and any(romfs.iterdir())):
+    if not any(romfs.iterdir()):
         raise RuntimeError(f"{romfs} is empty; the shader scan needs the game's RomFS.")
     return version, exefs, romfs
 
@@ -79,6 +84,7 @@ def write_profile(profile_dir: Path, title_id: int, version: int, facts: dict, n
     modules = G["modules"][0].split()
     if "main" not in modules:
         raise RuntimeError("The provisional profile did not identify a main module.")
+
     groups, seen = [], {"main", "other"}
     for directory, _ in R["dirs"].most_common(24):
         group = re.sub(r"[^a-z0-9]", "", directory.lower())[:16] or "g"
@@ -86,11 +92,13 @@ def write_profile(profile_dir: Path, title_id: int, version: int, facts: dict, n
             group += "x"
         seen.add(group)
         groups.append(f"/{directory}/={group}")
+
     store = sorted(
         ext for ext, total in R["extb"].items()
-        if ext and R["exts"][ext] and (total / R["exts"][ext] >= 1 << 20 or 2 * R["extc"][ext] >= R["exts"][ext])
+        if ext and R["exts"][ext] and
+        (total / R["exts"][ext] >= 1 << 20 or 2 * R["extc"][ext] >= R["exts"][ext])
     )
-    T = "\\t"
+    T = "\t"
     name = safe_text(name)
     from game import KEY_DEFAULTS
 
@@ -102,14 +110,13 @@ def write_profile(profile_dir: Path, title_id: int, version: int, facts: dict, n
             why = f"guess: {why}" if why else "guess"
         return [] if value is None else ([f"# {why}"] if why else []) + [f"{k}{T}{value}"]
 
-    main_nso = pg.nso(exefs / "main")
-    row = T.join(
+    build_row = T.join(
         ["build", str(version), "?"] +
         [f"{module}={F['mods'][module]['bid']}" for module in modules]
     )
     lines = [
         "# Experimental provisional profile generated on this device.",
-        "# Guessed from the game's NSO modules and RomFS. Not tested; boot, graphics and shader support are not guaranteed.",
+        "# Guessed from NSO modules and RomFS. Not tested; boot, graphics and shader support are not guaranteed.",
         "",
         "# ---- Identity ----",
         f"title_id{T}{title_id:016X}",
@@ -123,7 +130,7 @@ def write_profile(profile_dir: Path, title_id: int, version: int, facts: dict, n
         *key("op_mode"),
         "",
         "# ---- Versions ----",
-        row,
+        build_row,
         f"package{T}{version}",
         f"shader_versions{T}{version}",
         "",
@@ -145,13 +152,15 @@ def write_profile(profile_dir: Path, title_id: int, version: int, facts: dict, n
         f"shader_note{T}{name} shaders (experimental provisional profile)",
     ]
     profile_dir.mkdir(parents=True, exist_ok=True)
-    (profile_dir / "game.tsv").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+    (profile_dir / "game.tsv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     for filename, table in EMPTY_TABLES.items():
         (profile_dir / filename).write_text(table, encoding="utf-8")
-    # Profile.java reads this row to expose the generated profile to the launcher.
-    build_index = f"{version} @? " + " ".join(f"{m}={F['mods'][m]['bid']}" for m in modules)
-    index_row = "\\t".join([f"{title_id:016X}", name, "0", "unknown", build_index])
-    (profile_dir / "profile.index.tsv").write_text(index_row + "\\n", encoding="utf-8")
+
+    # Profile.java reads this small row so the launcher recognises the local
+    # profile; the generic host itself receives profile.bin below.
+    builds = f"{version} @? " + " ".join(f"{m}={F['mods'][m]['bid']}" for m in modules)
+    index = "\t".join([f"{title_id:016X}", name, "0", "unknown", builds, "", "bring-up"])
+    (profile_dir / "profile.index.tsv").write_text(index + "\n", encoding="utf-8")
     return modules
 
 
@@ -163,27 +172,35 @@ def main():
         raise RuntimeError("This dump is 32-bit ARM. The Android native host only supports AArch64 games.")
     if program_id is not None and program_id != int(TITLE_ID_ARG, 16):
         raise RuntimeError(f"The selected folder's NPDM title ID is {program_id:016X}, not {TITLE_ID_ARG}.")
-    print(f"Experimental profile: {TITLE_ID_ARG}")
-    print(f"Version: {version}; ExeFS: {exefs}; RomFS: {romfs}")
+
+    print(f"Examining {TITLE_ID_ARG}, version {version}")
     facts = pg.facts_of(exefs, romfs)
-    modules = write_profile(PROFILE_ROOT / TITLE_ID_ARG, int(TITLE_ID_ARG, 16), version, facts, NAME_ARG)
+    modules = pg.guess(facts)["modules"][0].split()
     sources = pg.build_sources(exefs, romfs, modules)
     graphics = sources["graphics"][0]
     print(f"Detected graphics API: {graphics} ({sources['graphics'][1]})")
     if graphics != "nvn":
-        raise RuntimeError(f"The current Android experimental builder can only prepare NVN games. This dump was detected as {graphics}; no profile was activated.")
+        raise RuntimeError(
+            f"The current experimental Android path supports NVN games only. "
+            f"This dump was detected as {graphics}; no profile was activated."
+        )
+
+    PROFILE_ROOT.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(STAGE_ROOT, ignore_errors=True)
+    STAGE_ROOT.mkdir(parents=True, exist_ok=True)
+    modules = write_profile(STAGE_DIR, int(TITLE_ID_ARG, 16), version, facts, NAME_ARG)
+
     # Generate the generic host's runtime profile in-process. No subprocess is
-    # launched: Android's embedded CPython runner does not support the Mac-only
-    # survey/host build pipeline.
+    # launched; the embedded Android Python runner cannot use the Mac-only flow.
     import gen_runtime_profile
-    profile = gamepy.load(f"{int(TITLE_ID_ARG, 16):016X}")
+    profile = gamepy.load(TITLE_ID_ARG)
     runtime_bytes = gen_runtime_profile.build_profile_bytes(profile)
-    out_dir = PROFILE_ROOT / TITLE_ID_ARG
-    (out_dir / "profile.bin").write_bytes(runtime_bytes)
-    (out_dir / "seed.bin").write_bytes(b"")
-    (out_dir / "pairs.bin").write_bytes(b"")
-    (out_dir / "programs.bin").write_bytes(b"")
-    (out_dir / "manifest.bin").write_bytes(b"")
+    (STAGE_DIR / "profile.bin").write_bytes(runtime_bytes)
+    (STAGE_DIR / "seed.bin").write_bytes(b"")
+    (STAGE_DIR / "pairs.bin").write_bytes(b"")
+    (STAGE_DIR / "programs.bin").write_bytes(b"")
+    (STAGE_DIR / "manifest.bin").write_bytes(b"")
+
     report = [
         "Peanuts Native experimental profile",
         f"Title ID: {TITLE_ID_ARG}",
@@ -194,17 +211,25 @@ def main():
         f"SDK major: {facts.get('sdk', '?')}",
         f"System resource: {system_resource}",
         "",
-        "This is a best-effort provisional profile. It has not been boot-tested, its shader tables are generated during Prepare,",
-        "and some archive formats or run-time compiled shaders may not be readable by the on-device split.",
+        "This is a best-effort provisional profile. It has not been boot-tested. Shader tables are generated during Prepare.",
+        "Some archive formats and run-time compiled shaders may not be readable by the on-device split.",
     ]
-    (out_dir / "experimental-report.txt").write_text("\\n".join(report) + "\\n", encoding="utf-8")
-    print("Created a provisional game.tsv and generic-host profile.bin.")
-    print("Warning: the game is experimental; a successful profile scan does not guarantee that Prepare or Play will work.")
+    (STAGE_DIR / "experimental-report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
+
+    target = PROFILE_ROOT / TITLE_ID_ARG
+    if target.exists():
+        shutil.rmtree(target)
+    STAGE_DIR.replace(target)
+    shutil.rmtree(STAGE_ROOT, ignore_errors=True)
+    print(f"Created provisional profile: {target / 'game.tsv'}")
+    print("Runtime profile is ready for the generic Android host.")
+    print("Warning: a successful scan does not guarantee that Prepare or Play will work.")
 
 
 try:
     main()
 except Exception as exc:
+    shutil.rmtree(STAGE_ROOT, ignore_errors=True)
     print(f"[RED] experimental profile: {exc}")
     traceback.print_exc()
     raise
