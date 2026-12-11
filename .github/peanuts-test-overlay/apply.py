@@ -28,6 +28,14 @@ def copy(src, dst):
     shutil.copyfile(overlay / src, target)
 
 
+# 0. Include the on-device entry point in the APK's tools.zip (the upstream archive only includes scripts/*.py and dm tools).
+replace_once(
+    "android/app/build.gradle",
+    "            include 'scripts/*.py', 'dm/tools/*.py', 'dm/games/*.py', 'dm/gfx/nvn/*.h'\n",
+    "            include 'scripts/*.py', 'dm/tools/*.py', 'dm/games/*.py', 'dm/gfx/nvn/*.h'\n"
+    "            include 'peanuts/scripts/experimental_profile.py'\n"
+)
+
 # 1. Install the generator and its :pack-process service into the checked-out tree.
 copy("experimental_profile.py", "peanuts/scripts/experimental_profile.py")
 copy("ExperimentalProfileService.java", "android/app/src/ondevice/java/dev/nxnative/android/ExperimentalProfileService.java")
