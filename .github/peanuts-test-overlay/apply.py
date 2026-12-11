@@ -178,20 +178,6 @@ replace_once(
 )
 replace_once(
     "android/app/src/main/java/dev/nxnative/android/MainActivity.java",
-    "        row.addView(dev.peanuts.ui.Library.headerAction(this, R.drawable.ic_wiki, \"FAQ\",\n"
-    "                \"Questions and answers\", null, v -> openLink(WIKI_URL)));\n"
-    "        View settings = dev.peanuts.ui.Library.headerAction(this, R.drawable.ic_settings, \"Settings\",\n",
-    "        row.addView(dev.peanuts.ui.Library.headerAction(this, R.drawable.ic_wiki, \"FAQ\",\n"
-    "                \"Questions and answers\", null, v -> openLink(WIKI_URL)));\n"
-    "        View experimental = dev.peanuts.ui.Library.headerAction(this, R.drawable.ic_build, \"Any game\",\n"
-    "                \"Create an experimental profile from an extracted NVN dump\", null, v -> pickExperimentalProfile());\n"
-    "        LinearLayout.LayoutParams xp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);\n"
-    "        xp.setMarginStart(Ui.dp(this, dev.peanuts.ui.Library.HEADER_GAP));\n"
-    "        row.addView(experimental, xp);\n"
-    "        View settings = dev.peanuts.ui.Library.headerAction(this, R.drawable.ic_settings, \"Settings\",\n"
-)
-replace_once(
-    "android/app/src/main/java/dev/nxnative/android/MainActivity.java",
     "    @Override protected void onPause() {\n",
     "    @Override protected void onDestroy() {\n"
     "        if (experimentalReceiverRegistered) {\n"
@@ -215,7 +201,7 @@ replace_once(
     "android/app/src/main/java/dev/nxnative/android/MainActivity.java",
     "    /**\n"
     "     * A picked game: one .nup, one dump folder (base/exefs/main.npdm or exefs/main.npdm), or a folder that holds games",
-    "    private void pickExperimentalProfile() {\n"
+    "    public void pickExperimentalProfile() {\n"
     "        if (!BuildConfig.NX_GENERIC_HOST) { error(\"This experimental feature requires the generic-host test APK.\"); return; }\n"
     "        if (Ondevice.busy(this)) { error(\"Finish the current Prepare job before creating an experimental profile.\"); return; }\n"
     "        new dev.peanuts.ui.Sheet(this).setTitle(\"Try an unsupported game\")\n"
@@ -282,6 +268,45 @@ replace_once(
     "            android:exported=\"false\"\n"
     "            android:process=\":pack\"\n"
     "            android:foregroundServiceType=\"dataSync\" />\n"
+)
+
+
+# 8. Put the experimental entry point into the same bottom dock as Find/Sort/View/Build all.
+# The button is shown only in a non-release generic-host test APK.
+replace_once(
+    "android/app/src/main/java/dev/peanuts/ui/Library.java",
+    "        final View find, sort, view, buildAll;\n",
+    "        final View find, sort, view, experimental, buildAll;\n"
+)
+replace_once(
+    "android/app/src/main/java/dev/peanuts/ui/Library.java",
+    "            buildAll = headerAction(a, R.drawable.ic_build, \"Build all\", \"Build all that need it\", null, v -> act(a, Library::buildAllAsk));\n",
+    "            experimental = headerAction(a, R.drawable.ic_build, \"Any game\", \"Create an experimental profile from an extracted NVN dump\", null, v -> {\n"
+    "                if (a instanceof dev.nxnative.android.MainActivity) ((dev.nxnative.android.MainActivity) a).pickExperimentalProfile();\n"
+    "            });\n"
+    "            buildAll = headerAction(a, R.drawable.ic_build, \"Build all\", \"Build all that need it\", null, v -> act(a, Library::buildAllAsk));\n"
+)
+replace_once(
+    "android/app/src/main/java/dev/peanuts/ui/Library.java",
+    "            for (View t : new View[] {find, sort, view, buildAll}) {\n",
+    "            for (View t : new View[] {find, sort, view, experimental, buildAll}) {\n"
+)
+replace_once(
+    "android/app/src/main/java/dev/peanuts/ui/Library.java",
+    "            buildAll.setVisibility(canBuildAll ? View.VISIBLE : View.GONE);\n",
+    "            experimental.setVisibility(any && dev.nxnative.android.BuildConfig.NX_GENERIC_HOST && !dev.nxnative.android.BuildConfig.NX_RELEASE ? View.VISIBLE : View.GONE);\n"
+    "            buildAll.setVisibility(canBuildAll ? View.VISIBLE : View.GONE);\n"
+)
+replace_once(
+    "android/app/src/main/java/dev/peanuts/ui/Library.java",
+    "        headerTools.buildAll.setVisibility(View.GONE);\n",
+    "        headerTools.experimental.setVisibility(View.GONE);\n"
+    "        headerTools.buildAll.setVisibility(View.GONE);\n"
+)
+replace_once(
+    "android/app/src/main/java/dev/peanuts/ui/Library.java",
+    "            d.buttons(dockTools.find, dockTools.sort, dockTools.view, dockTools.buildAll);\n",
+    "            d.buttons(dockTools.find, dockTools.sort, dockTools.view, dockTools.experimental, dockTools.buildAll);\n"
 )
 
 print("Experimental profile overlay applied.")
