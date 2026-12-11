@@ -1,0 +1,99 @@
+name: Build Peanuts Native test APK
+
+on:
+  push:
+    branches:
+      - peanuts-native-test-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Peanuts Native 0.2.0 test APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout build workspace
+        uses: actions/checkout@v4
+
+      - name: Checkout Peanuts Native source
+        uses: actions/checkout@v4
+        with:
+          repository: igawa6/peanuts-native
+          ref: 0aa7a8dbda9d9314033239b3be1ef3b5f0c78775
+          path: peanuts-native
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh ninja-build build-essential cmake clang lld llvm
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          echo "$ANDROID_HOME/cmake/3.22.1/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Verify generic runtime profiles
+        working-directory: peanuts-native
+        run: sh peanuts/scripts/check-runtime-profile.sh
+
+      - name: Build the on-device packer and shader tools
+        working-directory: peanuts-native
+        run: zsh android/ondevice/build.sh "$RUNNER_TEMP/peanuts-native-packer" all
+
+      - name: Build separate Peanuts Native test APK
+        working-directory: peanuts-native/android/app
+        run: |
+          ./gradlew --no-daemon --stacktrace \
+            -PnxApp=peanuts \
+            -PnxAppId=peanutstest \
+            -PnxLabel="Peanuts Native test" \
+            -PnxVersion=0.2.0-test \
+            -PnxPackStage="$RUNNER_TEMP/peanuts-native-packer/stage" \
+            apk
+
+      - name: Verify APK and write checksum
+        working-directory: peanuts-native
+        run: |
+          APK="android/app/out/nxnative-android-peanuts.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          sha256sum "$APK" > "$APK.sha256"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -n 8
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Peanuts-Native-0.2.0-test-APK
+          path: |
+            peanuts-native/android/app/out/nxnative-android-peanuts.apk
+            peanuts-native/android/app/out/nxnative-android-peanuts.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
