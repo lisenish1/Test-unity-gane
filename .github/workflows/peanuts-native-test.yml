@@ -69,6 +69,24 @@ jobs:
         working-directory: peanuts-native
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-native-packer" all
 
+      - name: Add Maven Central mirror for GitHub runners
+        working-directory: peanuts-native/android/app
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("settings.gradle")
+          s = p.read_text()
+          old_plugins = "repositories { google(); mavenCentral(); gradlePluginPortal() }"
+          new_plugins = "repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral(); gradlePluginPortal() }"
+          old_deps = "repositories { google(); mavenCentral() }"
+          new_deps = "repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral() }"
+          if s.count(old_plugins) != 1 or s.count(old_deps) != 1:
+              raise SystemExit("Unexpected settings.gradle layout; refusing to patch")
+          s = s.replace(old_plugins, new_plugins).replace(old_deps, new_deps)
+          p.write_text(s)
+          print("Added Google-hosted Maven Central mirror before Maven Central fallback.")
+          PY
+
       - name: Build separate Peanuts Native test APK
         working-directory: peanuts-native/android/app
         run: |
