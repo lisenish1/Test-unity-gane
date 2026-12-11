@@ -221,6 +221,10 @@ def main():
         shutil.rmtree(target)
     STAGE_DIR.replace(target)
     shutil.rmtree(STAGE_ROOT, ignore_errors=True)
+    # PackEngine keeps one CPython interpreter alive in :pack. Leave its
+    # environment pointing at the committed profile root for the next tool.
+    os.environ["DM_GAMES_DIR"] = str(PROFILE_ROOT)
+    os.environ["DM_GAMES_FIRST"] = "1"
     print(f"Created provisional profile: {target / 'game.tsv'}")
     print("Runtime profile is ready for the generic Android host.")
     print("Warning: a successful scan does not guarantee that Prepare or Play will work.")
