@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: peanuts-native-test-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build Peanuts Native 0.2.0 test APK
