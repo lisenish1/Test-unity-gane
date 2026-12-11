@@ -48,7 +48,9 @@ jobs:
           sudo apt-get install -y zsh ninja-build build-essential cmake clang lld llvm
 
       - name: Set up Android SDK and NDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android build packages
         run: |
