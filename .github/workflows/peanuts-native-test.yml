@@ -42,6 +42,11 @@ jobs:
         with:
           python-version: '3.14'
 
+      - name: Apply experimental any-game profile feature
+        run: python3 .github/peanuts-test-overlay/apply.py peanuts-native
+
+      - name: Validate experimental profile generator
+        run: python3 -m py_compile peanuts-native/peanuts/scripts/experimental_profile.py
       - name: Install native build tools
         run: |
           sudo apt-get update
@@ -110,6 +115,8 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" > "$APK.sha256"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -n 8
+          unzip -p "$APK" assets/pack/tools.zip > "$RUNNER_TEMP/peanuts-tools.zip"
+          unzip -Z1 "$RUNNER_TEMP/peanuts-tools.zip" | grep -Fxq 'peanuts/scripts/experimental_profile.py'
 
       - name: Upload test APK
         uses: actions/upload-artifact@v4
