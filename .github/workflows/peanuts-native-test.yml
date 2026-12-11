@@ -70,9 +70,6 @@ jobs:
         working-directory: peanuts-native
         run: sh peanuts/scripts/check-runtime-profile.sh
 
-      - name: Apply experimental any-game profile overlay
-        run: python3 .github/peanuts-test-overlay/apply.py peanuts-native
-
       - name: Build the on-device packer and shader tools
         working-directory: peanuts-native
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-native-packer" all
