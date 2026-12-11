@@ -34,6 +34,7 @@ replace_once(
     "            include 'scripts/*.py', 'dm/tools/*.py', 'dm/games/*.py', 'dm/gfx/nvn/*.h'\n",
     "            include 'scripts/*.py', 'dm/tools/*.py', 'dm/games/*.py', 'dm/gfx/nvn/*.h'\n"
     "            include 'peanuts/scripts/experimental_profile.py'\n"
+"            include 'dm/host/*.c', 'dm/gfx/*.c', 'dm/gfx/nvn/*.c'\n"
 )
 
 # 1. Install the generator and its :pack-process service into the checked-out tree.
