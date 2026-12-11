@@ -105,6 +105,7 @@ public final class ExperimentalProfileService extends Service {
             if (!created.isFile() || created.length() < 64) {
                 throw new IllegalStateException("The generator did not create a valid runtime profile. Details: " + log.getPath());
             }
+            Profile.setDynamicRoot(profileRoot);   // :pack may already have cached the built-in profile table
             ok = true;
             message = "Created an experimental profile for " + titleId + ". The game has not been tested yet.";
         } catch (Throwable e) {
