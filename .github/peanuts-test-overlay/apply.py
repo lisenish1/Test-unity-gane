@@ -74,7 +74,7 @@ replace_once(
     "                File index = new File(dir, \"profile.index.tsv\");\n"
     "                if (!index.isFile()) continue;\n"
     "                try {\n"
-    "                    String table = Files.readString(index.toPath(), StandardCharsets.UTF_8);\n"
+    "                    String table = new String(Files.readAllBytes(index.toPath()), StandardCharsets.UTF_8);\n"
     "                    for (Profile p : parse(table)) {\n"
     "                        boolean exists = false;\n"
     "                        for (Profile have : merged) if (have.titleId.equals(p.titleId)) { exists = true; break; }\n"
@@ -295,7 +295,7 @@ replace_once(
 replace_once(
     "android/app/src/main/java/dev/peanuts/ui/Library.java",
     "            buildAll.setVisibility(canBuildAll ? View.VISIBLE : View.GONE);\n",
-    "            experimental.setVisibility(any && dev.nxnative.android.BuildConfig.NX_GENERIC_HOST && !dev.nxnative.android.BuildConfig.NX_RELEASE ? View.VISIBLE : View.GONE);\n"
+    "            experimental.setVisibility(dev.nxnative.android.BuildConfig.NX_GENERIC_HOST && !dev.nxnative.android.BuildConfig.NX_RELEASE ? View.VISIBLE : View.GONE);\n"
     "            buildAll.setVisibility(canBuildAll ? View.VISIBLE : View.GONE);\n"
 )
 replace_once(
